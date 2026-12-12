@@ -80,14 +80,14 @@ jobs:
         run: node zh/windows-installer-smoke.mjs
 
       - name: 构建前端与主进程
-        run: npx cross-env ELECTRON=1 vite build
+        run: node node_modules/vite/bin/vite.js build
 
       - name: 启动窗口桌面实测
         run: node scripts/check-window-state-electron.mjs
 
       - name: 中文界面与播放器交互检查
         run: |
-          npx playwright install chromium
+          node node_modules/@playwright/test/cli.js install chromium
           node zh/browser-smoke.mjs
           node zh/window-settings-smoke.mjs
 
@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
           TAG='${{ inputs.tag }}'
-          npx electron-builder --config electron-builder.config.ts \
+          node node_modules/electron-builder/cli.js --config electron-builder.config.ts \
             --win nsis portable --publish never \
             -c.extraMetadata.version="$VERSION" \
             -c.artifactName="Gryt-Chat-\${version}-win-\${arch}-${TAG}.\${ext}" \
