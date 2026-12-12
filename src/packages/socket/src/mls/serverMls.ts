@@ -45,6 +45,13 @@ import { shareHistory } from "./shareHistory";
  */
 
 /** What a DM view needs, whether the driver is in this tab or another one. */
+
+/* Your name per server, from `server:joined`, for the line a DM shows on a phone (GRYT-2275). */
+const senderNames = new Map<string, string>();
+export function setMlsSenderName(host: string, nickname: string): void {
+  senderNames.set(host, nickname);
+}
+
 export type MlsSource = Pick<MlsSession, "storeScope" | "modeFor" | "send" | "problems" | "waiting" | "onChange"> &
   Partial<Pick<MlsSession, "requestAdd">>;
 
@@ -152,10 +159,10 @@ export async function sendOurCopy(host: string, conversationId: string, to: stri
   return shareHistory(source, (await openLocalArchive()).messages, conversationId, to);
 }
 
-type Delivered = { host: string; conversationId: string; senderId: string; content: MlsDmContent };
+type Delivered = { host: string; conversationId: string; senderId: string; content: MlsDmContent; live: boolean };
 const deliveredListeners = new Set<(message: Delivered) => void>();
 
-/** Live MLS messages from other people, once archived. Fires in the lock-holding tab only. */
+/** New MLS messages from other people, live or caught up on, once archived. Fires in the lock-holding tab only. */
 export function onMlsDelivered(listener: (message: Delivered) => void): () => void {
   deliveredListeners.add(listener);
   return () => deliveredListeners.delete(listener);
@@ -424,6 +431,7 @@ async function refresh(host: string): Promise<void> {
         seen: seenOnMlsFor(scope),
         ownPersonKey,
         newDevice: () => newMlsDevice(host, thisDeviceCertificateName()),
+        senderName: () => senderNames.get(host) ?? null,
         onDelivered: (m) => {
           for (const listener of deliveredListeners) listener({ host, ...m });
         },

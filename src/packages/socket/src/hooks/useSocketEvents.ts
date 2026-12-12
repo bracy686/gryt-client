@@ -32,6 +32,7 @@ import type {
 import { PiMicrophoneFill, PiMicrophoneSlashFill, PiSpeakerHighFill, PiSpeakerSlashFill } from "../../../../lib/icons";
 import type { MemberInfo } from "../components/MemberSidebar";
 import { heldRoleIds } from "../lib/permissions";
+import { deliveredDm } from "../mls/delivered";
 import { onMlsDelivered } from "../mls/serverMls";
 import type { Clients, ServerProfile } from "../types/clients";
 import { challengeHostMatches } from "../utils/challengeHost";
@@ -108,12 +109,8 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
     servers,
     nickname,
     userIdRef,
-    connectSoundEnabled,
-    disconnectSoundEnabled,
     connectSoundFile,
     disconnectSoundFile,
-    connectSoundVolume,
-    disconnectSoundVolume,
     messageSoundEnabled,
     messageSoundVolume,
     messageSoundFile,
@@ -138,12 +135,6 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
     onTokenRefreshed,
   } = deps;
 
-  const connectSoundEnabledRef = useRef(connectSoundEnabled);
-  const disconnectSoundEnabledRef = useRef(disconnectSoundEnabled);
-  const connectSoundFileRef = useRef(connectSoundFile);
-  const disconnectSoundFileRef = useRef(disconnectSoundFile);
-  const connectSoundVolumeRef = useRef(connectSoundVolume);
-  const disconnectSoundVolumeRef = useRef(disconnectSoundVolume);
   const messageSoundEnabledRef = useRef(messageSoundEnabled);
   const messageSoundVolumeRef = useRef(messageSoundVolume);
   const messageSoundFileRef = useRef(messageSoundFile);
@@ -152,12 +143,8 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
   const incrementUnreadRef = useRef(incrementUnread);
   const onTokenRefreshedRef = useRef(onTokenRefreshed);
 
-  useEffect(() => { connectSoundEnabledRef.current = connectSoundEnabled; }, [connectSoundEnabled]);
-  useEffect(() => { disconnectSoundEnabledRef.current = disconnectSoundEnabled; }, [disconnectSoundEnabled]);
-  useEffect(() => { connectSoundFileRef.current = connectSoundFile; preloadNotificationSound(connectSoundFile); }, [connectSoundFile]);
-  useEffect(() => { disconnectSoundFileRef.current = disconnectSoundFile; preloadNotificationSound(disconnectSoundFile); }, [disconnectSoundFile]);
-  useEffect(() => { connectSoundVolumeRef.current = connectSoundVolume; }, [connectSoundVolume]);
-  useEffect(() => { disconnectSoundVolumeRef.current = disconnectSoundVolume; }, [disconnectSoundVolume]);
+  useEffect(() => { preloadNotificationSound(connectSoundFile); }, [connectSoundFile]);
+  useEffect(() => { preloadNotificationSound(disconnectSoundFile); }, [disconnectSoundFile]);
   useEffect(() => { messageSoundEnabledRef.current = messageSoundEnabled; }, [messageSoundEnabled]);
   useEffect(() => { messageSoundVolumeRef.current = messageSoundVolume; }, [messageSoundVolume]);
   useEffect(() => { messageSoundFileRef.current = messageSoundFile; preloadNotificationSound(messageSoundFile); }, [messageSoundFile]);
@@ -166,10 +153,12 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
   useEffect(() => { incrementUnreadRef.current = incrementUnread; }, [incrementUnread]);
   useEffect(() => { onTokenRefreshedRef.current = onTokenRefreshed; }, [onTokenRefreshed]);
 
-  /* An MLS message says nothing until it's decrypted, so it notifies from here rather
-     than from `chat:new`, whose line only stands in for it (GRYT-1517). */
-  useEffect(() => onMlsDelivered(({ host, conversationId, senderId, content }) => {
-    if (content.type !== "message") return;
+  /* An MLS message says nothing until it's decrypted, so it counts and notifies from here
+     rather than from `chat:new`. One caught up on after a reconnect counts but stays quiet. */
+  useEffect(() => onMlsDelivered(({ host, conversationId, senderId, content, live }) => {
+    const { count, alert } = deliveredDm({ content, live }, isOnScreen(host, conversationId));
+    if (count) markChannelUnread(host, conversationId);
+    if (!alert || content.type !== "message") return;
     const msg = { sender_server_id: senderId, conversation_id: conversationId, text: content.text, attachments: Object.keys(content.attachments ?? {}) };
     const notify = shouldNotifyForMessage(host, msg, {
       myId: getOwnServerUserId(host),
@@ -459,36 +448,7 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
         }
       });
 
-      // ---- Peer join/leave sound notifications ----
-
-      socket.on("voice:peer:joined", (payload: { clientId: string; nickname: string; channelId?: string }) => {
-        if (!connectSoundEnabledRef.current) return;
-        if (!payload?.channelId) return;
-        if (payload.clientId === socket.id) return;
-        const mine = myVoiceStateByHostRef.current[host];
-        if (mine && (!mine.hasJoinedChannel || payload.channelId !== mine.voiceChannelId)) return;
-        playNotificationSound(connectSoundFileRef.current, connectSoundVolumeRef.current);
-      });
-
-      socket.on("voice:peer:left", (payload: { clientId: string; nickname: string; channelId?: string }) => {
-        if (!disconnectSoundEnabledRef.current) return;
-        if (!payload?.channelId) return;
-        if (payload.clientId === socket.id) return;
-        const mine = myVoiceStateByHostRef.current[host];
-        if (mine && (!mine.hasJoinedChannel || payload.channelId !== mine.voiceChannelId)) return;
-        playNotificationSound(disconnectSoundFileRef.current, disconnectSoundVolumeRef.current);
-      });
-
       // ---- Background chat notification (non-focused servers) ----
-
-      /* Unread for an MLS message counts from the log entry. Its `chat:new` is a
-         system line for older apps, dropped below (GRYT-1517). */
-      socket.on("mls:message", (entry: { kind?: string; conversationId?: string; senderServerUserId?: string }) => {
-        if (host === currentlyViewingServerRef.current?.host) return;
-        if (entry?.kind !== "application" || !entry.conversationId) return;
-        if (entry.senderServerUserId === getOwnServerUserId(host)) return;
-        markChannelUnread(host, entry.conversationId);
-      });
 
       socket.on("chat:new", (msg: BackgroundMessage) => {
         if (host === currentlyViewingServerRef.current?.host) return;

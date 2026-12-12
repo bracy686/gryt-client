@@ -14,6 +14,7 @@ import type { ArchivedMessage, MessageArchive } from "@/common";
 import type { SessionSocket } from "../src/packages/socket/src/mls/session.ts";
 
 const { createMlsSession } = await import("../src/packages/socket/src/mls/session.ts");
+const { deliveredDm } = await import("../src/packages/socket/src/mls/delivered.ts");
 
 const SCOPE = asIdentityScope("srv:restart-test");
 const CAPABILITY = { version: 1, ciphersuites: [1], retentionDays: 30 };
@@ -120,6 +121,7 @@ function member(fake: FakeDeliveryService, who: "kari" | "mia") {
   const seen = new Set();
   const line = socketTo(fake, who);
   const messages = archive();
+  const delivered: string[] = [];
   const session = createMlsSession({
     fetchUpload: async () => new Uint8Array(),
     socket: line.socket,
@@ -134,9 +136,10 @@ function member(fake: FakeDeliveryService, who: "kari" | "mia") {
     seen: { has: (id: string) => seen.has(id), add: (id: string) => void seen.add(id) },
     ownPersonKey: derivePersonKeyPair(SEEDS[who], SCOPE).publicKey,
     newDevice: async () => createMlsDevice({ seed: SEEDS[who], scope: SCOPE, deviceName: who }),
+    onDelivered: (m) => delivered.push(m.live ? m.content.id : `${m.content.id} caught up`),
   });
   const texts = () => [...messages.rows.values()].sort((a, b) => a.sentAt - b.sentAt).map((m) => m.text);
-  return { session, line, messages, texts };
+  return { session, line, messages, texts, delivered };
 }
 
 async function until(what: string, check: () => boolean, ms = 5000) {
@@ -222,6 +225,35 @@ test("the transport answers offline without emitting while the socket is down", 
   assert.deepEqual(emitted, []);
   await kari.session.dispose();
   await assert.rejects(sending, (e: Error & { code?: string }) => e.code === "stopped");
+});
+
+test("only a new message from somebody else is delivered, which is what counts as unread", async () => {
+  const { dm, kari, mia } = await pair();
+  await kari.session.send(dm, "mia", { type: "reaction", id: "m0", emoji: "👍", action: "add" });
+  await kari.session.send(dm, "mia", { type: "edit", id: "m0", text: "edited" });
+  await kari.session.send(dm, "mia", { type: "message", id: "m1", text: "new" });
+  await kari.session.send(dm, "mia", { type: "delete", id: "m1" });
+  await mia.session.send(dm, "kari", { type: "message", id: "m2", text: "mine" });
+  await until("kari to read mia's", () => kari.texts().includes("mine"));
+  await until("mia to apply the delete", () => !mia.texts().includes("new"));
+  assert.deepEqual(mia.delivered, ["m0", "m1"]);
+  assert.deepEqual(kari.delivered, ["m2"]);
+});
+
+test("a new message caught up after a reconnect is delivered as not live, so it counts without a notification", async () => {
+  const { dm, kari, mia } = await pair();
+  mia.line.drop();
+  await kari.session.send(dm, "mia", { type: "reaction", id: "m0", emoji: "👍", action: "add" });
+  await kari.session.send(dm, "mia", { type: "message", id: "m1", text: "while you were away" });
+  mia.line.back();
+  await mia.session.start();
+  await until("mia to catch up", () => mia.texts().includes("while you were away"));
+  assert.deepEqual(mia.delivered, ["m0", "m1 caught up"]);
+  const caughtUp = { content: { type: "message", id: "m1", text: "while you were away" }, live: false } as const;
+  assert.deepEqual(deliveredDm(caughtUp, false), { count: true, alert: false });
+  assert.deepEqual(deliveredDm({ ...caughtUp, live: true }, false), { count: true, alert: true });
+  assert.deepEqual(deliveredDm({ ...caughtUp, live: true }, true), { count: false, alert: true });
+  assert.deepEqual(deliveredDm({ content: { type: "edit", id: "m1", text: "x" }, live: true }, false), { count: false, alert: false });
 });
 
 let failed = 0;

@@ -13,6 +13,7 @@ import { useInACall } from "../adapters/inACall";
 import { useVoicePresence } from "../adapters/useVoicePresence";
 import { type CallButton, pressCallButton, useBackToCall } from "./callButtonPress";
 import { CallCapsuleFace } from "./CallCapsuleFace";
+import { NoiseReductionControl } from "./NoiseReductionControl";
 
 const buttonAnimations: Variants = {
   hidden: { opacity: 0, x: -15, transition: { duration: 0.1 } },
@@ -132,6 +133,10 @@ export function MiniControls({
                   <PiSpeakerHighFill size={iconSize} />
                 )}
               </CallControlButton>
+            </motion.div>
+
+            <motion.div variants={buttonAnimations}>
+              <NoiseReductionControl iconSize={iconSize} side={isColumn ? "right" : "top"} />
             </motion.div>
 
             {/* Plain toggles: off opens the voice view and presses its own button there, on turns straight off. */}

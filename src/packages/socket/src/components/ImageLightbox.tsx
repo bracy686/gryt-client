@@ -9,6 +9,7 @@ import { getUploadsFileUrl } from "@/common";
 import { PiCaretLeftBold, PiCaretRightBold, PiCheck, PiCloudArrowDownFill, PiImageFill, PiX } from "../../../../lib/icons";
 import { triggerDownload } from "../utils/downloadFile";
 import { copyImageToClipboard } from "../utils/mediaClipboard";
+import { MessageContextMenu } from "./MediaContextMenu";
 
 /** One picture or video. A file on a server, or a URL already in hand. */
 export interface LightboxItem {
@@ -61,11 +62,13 @@ export const ImageLightbox = ({
   src,
   alt,
   gallery,
+  onIndexChange,
   onClose,
 }: {
   src?: string;
   alt?: string;
   gallery?: LightboxGallery;
+  onIndexChange?: (index: number) => void;
   onClose: () => void;
 }) => {
   const items = useMemo<LightboxItem[]>(
@@ -77,6 +80,11 @@ export const ImageLightbox = ({
   // Closed here first, so it animates back into the thumbnail; the caller unmounts it once that's done.
   const [open, setOpen] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [menuHost, setMenuHost] = useState<HTMLElement | null>(null);
+  const current = shownItems[index];
+  const local = current.src.startsWith("blob:") || current.src.startsWith("data:");
+  const file = local ? { open: () => fetch(current.src).then((r) => r.blob()) } : { src: current.src };
+  const media = current.kind === "image" ? { fileName: items[index].name, isImage: true, ...file } : undefined;
 
   const copy = (url: string) =>
     void copyImageToClipboard(url).then(() => {
@@ -85,6 +93,16 @@ export const ImageLightbox = ({
     });
 
   return (
+    <MessageContextMenu media={media} container={menuHost}>
+    {/* Only the picture gets the menu; Electron draws none of its own. */}
+    <div
+      className="contents"
+      onContextMenuCapture={(e) => {
+        const target = e.target as Element;
+        if (!media || !target.closest("img.rml-media")) return e.stopPropagation();
+        setMenuHost(target.closest("dialog"));
+      }}
+    >
     <Lightbox
       className="gryt-lightbox"
       items={shownItems}
@@ -92,7 +110,10 @@ export const ImageLightbox = ({
       open={open}
       onClose={() => setOpen(false)}
       onExited={onClose}
-      onIndexChange={setIndex}
+      onIndexChange={(i) => {
+        setIndex(i);
+        onIndexChange?.(i);
+      }}
       origin={(i) => thumbnailOf(items[i])}
       originCrop={(i) => cropOfThumbnail(thumbnailOf(items[i]))}
       title={() =>
@@ -123,10 +144,12 @@ export const ImageLightbox = ({
       )}
       renderVideo={(item, { active }) => (
         <div className="gryt-lightbox-video">
-          {active && <VideoPlayer src={item.src} poster={item.poster} fileName={item.alt ?? "Video"} autoLoad />}
+          {active && item.src && <VideoPlayer key={item.src} src={item.src} poster={item.poster} fileName={item.alt ?? "Video"} autoLoad />}
         </div>
       )}
       icons={{ close: <PiX size={18} />, previous: <PiCaretLeftBold size={24} />, next: <PiCaretRightBold size={24} /> }}
     />
+    </div>
+    </MessageContextMenu>
   );
 };

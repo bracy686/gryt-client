@@ -36,6 +36,10 @@ git config remote.pushDefault origin
 4. `ChatMediaPlayer.tsx` —— 解密视频后使用播放器的键盘控制启动播放，不依赖可翻译的英文按钮名。
 5. `electron/windowState.ts` 与“外观 → 显示”的启动窗口设置 —— 默认关闭窗口记忆，自动尺寸以 1200 × 800 逻辑像素为基准，宽高分别不超过屏幕可用区域的 80%；可改为自定义尺寸。尺寸设置下次启动生效，拖动窗口不覆盖自定义值。开启记忆后保存普通窗口大小、位置及最大化状态，首次无记录时自动适配；关闭时清除历史状态。配置存于本机 `userData/gryt-config.json` 的 `startupWindow` 和 `windowState`，通过专用 IPC 访问。恢复和显示器变更时校正位置，隐藏自启动不提前显示窗口，从托盘恢复不重新套用启动尺寸。
 
+6. `NoiseReductionControl.tsx` 通过新版 `@gryt/ui` 的通话按钮在底栏和迷你控制栏切换降噪，与音频设置共享 `rnnoiseEnabled`。
+
+7. 自己和其他成员进出语音默认使用 v1.15.12 的 `connect.mp3` 和 `disconnect.mp3`。保留 v1.16.7 的成员事件检测、个人自定义音效、音量与连接失败提示音。
+
 ## 开关：GRYT_ZH
 
 插件**默认不生效**，要出中文版必须显式开：
@@ -90,7 +94,7 @@ node zh/windows-installer-smoke.mjs       # Windows：编译隔离测试安装�
 
 ## 本次上游同步
 
-当前基线为 v1.16.0-beta.12（上游 main 的 `a2e647b2`）。v1.15.12 的历史变更与冲突处理见[上次同步记录](UPSTREAM-1.15.12.md)。上游构建与检查脚本已迁移到 TypeScript，中文版打包使用 `electron-builder.config.ts`；中文 AST 工具及既有隔离测试暂保留 `.mjs`，逐项登记在 `.js-allowlist`。
+当前基线为 v1.16.7 正式版（`b6f08517`）。v1.15.12 的历史变更与冲突处理见[上次同步记录](UPSTREAM-1.15.12.md)。上游构建与检查脚本已迁移到 TypeScript，中文版打包使用 `electron-builder.config.ts`；中文 AST 工具及既有隔离测试暂保留 `.mjs`，逐项登记在 `.js-allowlist`。
 
 ## 上游更新后怎么跟进
 

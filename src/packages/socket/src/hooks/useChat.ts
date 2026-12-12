@@ -9,7 +9,7 @@ import { showDesktopNotification } from "@/lib/desktopNotification";
 import { playNotificationSound } from "@/lib/notificationSound";
 import { MESSAGE_SOUNDS, resolveSound } from "@/lib/soundPresets";
 import { useSettings } from "@/settings";
-import type { ForumTag, serverDetailsList as ServerDetailsList } from "@/settings/src/types/server";
+import type { ChannelPoster, ForumTag, serverDetailsList as ServerDetailsList } from "@/settings/src/types/server";
 
 import { PiInfoFill } from "../../../../lib/icons";
 import type { ChatMessage } from "../components/chatUtils";
@@ -17,7 +17,7 @@ import { fakeDmsOn, fakeHistory } from "../dev/fakeDms";
 import { heldRoleIds } from "../lib/permissions";
 import { useMlsReportsTaken } from "../mls/serverMls";
 import { openedSealedHistory } from "../mls/shareHistory";
-import { dmComposer, isMlsPlaceholder, mergeTimeline, mlsNotice } from "../mls/timeline";
+import { dmComposer, editPath, isMlsPlaceholder, mergeTimeline, mlsNotice } from "../mls/timeline";
 import { type MlsAction, useMlsConversation } from "../mls/useMlsConversation";
 
 const NO_ACTIONS: MlsAction[] = [];
@@ -90,6 +90,8 @@ interface UseChatReturn {
   activeChannelLayout: "chat" | "forum";
   activeChannelForumTags: ForumTag[];
   activeChannelDescription: string | undefined;
+  activeChannelPoster: ChannelPoster | null;
+  activeChannelColor: string | null;
   restoreText: string | null;
   clearRestoreText: () => void;
   fetchOlderMessages: () => void;
@@ -482,6 +484,8 @@ export function useChat({
   const activeChannelLayout: "chat" | "forum" = activeChannel?.layout === "forum" ? "forum" : "chat";
   const activeChannelForumTags: ForumTag[] = activeChannel?.forumTags ?? [];
   const activeChannelDescription = activeChannel?.description?.trim() || undefined;
+  const activeChannelPoster: ChannelPoster | null = activeChannel?.poster ?? null;
+  const activeChannelColor = activeChannel?.color ?? null;
 
   // Chat event listeners
   useEffect(() => {
@@ -497,7 +501,7 @@ export function useChat({
         }
       }
       handleNewMessage(msg, activeConversationId, cacheKeyFor, setMessageCache, setChatMessages, deletedIdsRef.current);
-      // Counted from `mls:message` instead: it's a system line standing in for one (GRYT-1517).
+      // Counted once decrypted instead: it's a system line standing in for one (GRYT-1517).
       if (isMlsPlaceholder(msg)) return;
 
       /* A thread reply is news about the thread. The store refuses to count the
@@ -642,14 +646,8 @@ export function useChat({
       setReconnectNonce((n) => n + 1);
     };
 
-    const onMlsEntry = (entry: { kind?: string; conversationId?: string; senderServerUserId?: string }) => {
-      if (entry?.kind !== "application" || !entry.conversationId || entry.senderServerUserId === currentUserId) return;
-      if (entry.conversationId !== activeConversationId) markChannelUnread(serverHost, entry.conversationId);
-    };
-
     currentConnection.on("connect", onConnect);
     currentConnection.on("chat:new", onNew);
-    currentConnection.on("mls:message", onMlsEntry);
     currentConnection.on("chat:history", onHistory);
     currentConnection.on("chat:reaction", onReaction);
     currentConnection.on("chat:deleted", onDeleted);
@@ -663,7 +661,6 @@ export function useChat({
     return () => {
       currentConnection.off("connect", onConnect);
       currentConnection.off("chat:new", onNew);
-      currentConnection.off("mls:message", onMlsEntry);
       currentConnection.off("chat:history", onHistory);
       currentConnection.off("chat:reaction", onReaction);
       currentConnection.off("chat:deleted", onDeleted);
@@ -832,8 +829,9 @@ export function useChat({
 
   const editOnEitherPath = useCallback(
     (messageId: string, conversationId: string, newText: string) => {
-      if (shownMessages.find((m) => m.message_id === messageId)?.mls) editOverMls(messageId, newText);
-      else editMessage(messageId, conversationId, newText);
+      const path = editPath(shownMessages.find((m) => m.message_id === messageId));
+      if (path === "mls") editOverMls(messageId, newText);
+      else if (path === "server") editMessage(messageId, conversationId, newText);
     },
     [shownMessages, editOverMls, editMessage],
   );
@@ -868,6 +866,8 @@ export function useChat({
     activeChannelLayout,
     activeChannelForumTags,
     activeChannelDescription,
+    activeChannelPoster,
+    activeChannelColor,
     restoreText,
     clearRestoreText,
     fetchOlderMessages: historyWindow.messages ? historyWindow.loadOlder : fetchOlderMessages,

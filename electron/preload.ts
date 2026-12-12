@@ -529,6 +529,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return () => ipcRenderer.removeListener("window-focus-change", handler);
   },
 
+  getSystemIdleSeconds(): Promise<number> {
+    return ipcRenderer.invoke("system-idle-seconds");
+  },
+
   openExternal(url: string) {
     ipcRenderer.send("auth:open-external", url);
   },
@@ -809,6 +813,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
       id,
       ports
     );
+  },
+
+  onEmbeddedServerProgress(callback: (step: string) => void) {
+    const handler = (_event: Electron.IpcRendererEvent, step: string) => callback(step);
+    ipcRenderer.on("embedded-server:progress", handler);
+    return () => ipcRenderer.removeListener("embedded-server:progress", handler);
   },
 
   onEmbeddedServerStatusChanged(
