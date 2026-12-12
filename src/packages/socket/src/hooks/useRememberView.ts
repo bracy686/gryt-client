@@ -36,15 +36,14 @@ export function useRememberView({
       setShowDiscovery(true);
       return;
     }
-    // A first server joined just now is not a launch: stay on it instead of reopening old DMs.
-    if (view.kind === "dm" && view.host === host) {
+    if (view.kind === "dm") {
       if (view.conversationId) {
         rememberConversation(view.host, view.conversationId);
         requestConversation(view.host, view.conversationId);
       }
       setDmSpaceOpen(true);
     }
-  }, [ready, host, setShowDiscovery]);
+  }, [ready, setShowDiscovery]);
 
   /* Afterwards, every move. An empty conversation is saved as none, since closing
      Gryt is leaving it, and the list drops those on the way out. */

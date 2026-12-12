@@ -88,12 +88,12 @@ export function VoiceSettings() {
       <div className="flex flex-col gap-4">
         <SoundSettings
           label="Connect sound"
-          description="When you or someone else joins your voice channel"
+          description="Play sound when connecting to voice"
           enabled={connectSoundEnabled}
           onEnabledChange={setConnectSoundEnabled}
           volume={connectSoundVolume}
           onVolumeChange={setConnectSoundVolume}
-          defaultVolume={60}
+          defaultVolume={10}
           customSoundFile={customConnectSoundFile}
           onCustomSoundFileChange={setCustomConnectSoundFile}
           defaultSoundSrc={connectMp3}
@@ -101,12 +101,12 @@ export function VoiceSettings() {
         />
         <SoundSettings
           label="Disconnect sound"
-          description="When you or someone else leaves your voice channel"
+          description="Play sound when disconnecting from voice"
           enabled={disconnectSoundEnabled}
           onEnabledChange={setDisconnectSoundEnabled}
           volume={disconnectSoundVolume}
           onVolumeChange={setDisconnectSoundVolume}
-          defaultVolume={60}
+          defaultVolume={10}
           customSoundFile={customDisconnectSoundFile}
           onCustomSoundFileChange={setCustomDisconnectSoundFile}
           defaultSoundSrc={disconnectMp3}

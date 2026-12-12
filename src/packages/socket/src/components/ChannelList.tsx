@@ -1,6 +1,6 @@
-import { Button, ChannelItem, type ChannelKind, ContextMenu, Skeleton, Tooltip } from "@gryt/ui";
+import { Button, ContextMenu, Skeleton, Tooltip } from "@gryt/ui";
 import type { StreamSources } from "@gryt/voice";
-import { useCamera, useMicrophone, useSFU } from "@gryt/voice";
+import { useCamera, useMicrophone } from "@gryt/voice";
 import { AnimatePresence, LayoutGroup, motion, Reorder } from "motion/react";
 import { type CSSProperties, type ReactElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
@@ -24,7 +24,7 @@ import {
 import { channelHref } from "@/lib/mentionTokens";
 import type { Channel, SidebarItem, SidebarReorderEntry } from "@/settings/src/types/server";
 
-import { PiCaretDownFill, PiCaretRightFill, PiChatsTeardropFill, PiGameControllerFill, PiGaugeFill, PiKeyboardFill } from "../../../../lib/icons";
+import { PiCaretDownFill, PiCaretRightFill, PiChatsTeardropFill, PiChatTeardropTextFill, PiGameControllerFill, PiGaugeFill, PiKeyboardFill, PiLockSimpleFill, PiRobotFill, PiSpeakerHighFill } from "../../../../lib/icons";
 import { closeOpenThread, setThreadExpanded, useRememberedThread, useThreadExpanded } from "../hooks/openThreadMemory";
 import type { CallBubble } from "../hooks/useCallBubbles";
 import { cameraStreamFor } from "../lib/cameraStream";
@@ -113,10 +113,11 @@ function folderTone(holdsSelected: boolean, waiting: boolean): string {
   return waiting ? "text-gryt-text" : "text-gryt-muted hover:text-gryt-text active:text-gryt-text";
 }
 
-function channelKind(channel: Channel | undefined): ChannelKind {
-  if (channel?.automated) return "automated";
-  if (channel?.layout === "forum") return "forum";
-  return channel?.type === "voice" ? "voice" : "text";
+function ChannelGlyph({ channel, locked }: { channel: Channel | undefined; locked: boolean }) {
+  if (locked) return <PiLockSimpleFill size={16} />;
+  if (channel?.automated) return <PiRobotFill size={16} />;
+  if (channel?.layout === "forum") return <PiChatsTeardropFill size={16} />;
+  return channel?.type === "voice" ? <PiSpeakerHighFill size={16} /> : <PiChatTeardropTextFill size={16} />;
 }
 
 function remoteAnalyser<T>(sources: Record<string, { analyser?: T }> | undefined, streamID: string | undefined): T | undefined {
@@ -208,8 +209,6 @@ export const ChannelList = ({
   // The same analyser source the voice tile uses, so the row's ring and the
   // tile's agree. false takes no handle; useMicrophone is a singleton.
   const { microphoneBuffer } = useMicrophone(false);
-  // The server marks someone connected when a WebRTC peer sees their stream; on the own transport none may.
-  const { transportUsers } = useSFU();
   const { cameraStream: localCamera } = useCamera();
 
   const memberByServerUserId = new Map(
@@ -413,21 +412,45 @@ export const ChannelList = ({
             selected and the channel you were actually in was invisible —
             "you are here" was the one thing the list stopped saying. */}
         <MaybeNameTip name={iconsOnly ? channel?.name : undefined}>
-        <ChannelItem
-          kind={channelKind(channel)}
-          name={<EmojiText text={channel?.name || "(missing channel)"} />}
+        <Button size="small"
+          data-gryt="channel-row"
           data-activity={unread > 0 || mentions > 0 ? mentions : undefined}
           aria-label={iconsOnly ? channel?.name : undefined}
-          selected={selected}
-          unread={unread > 0 || mentions > 0}
-          locked={locked}
-          inCall={inThisCall}
+          tone={selected ? "primary" : "ghost"}
+          style={{
+            position: "relative",
+            // The accent pill still marks the chat you're reading, so the card's tint doesn't cover it.
+            background: inThisCall && !selected ? CALL_CARD_FILL : undefined,
+            color: inThisCall && !selected ? "var(--gryt-accent-11)" : undefined,
+            width: "100%",
+            justifyContent: "start",
+            overflow: "hidden",
+            // Dimmed rather than disabled: the row is still worth pressing,
+            // because it says why.
+            opacity: locked ? 0.55 : undefined,
+          }}
+          title={locked ? "You cannot join this voice channel." : undefined}
           onClick={() => {
             if (threadHere && threadExpanded) closeOpenThread();
             if (channel) onChannelClick(channel);
           }}
-          indicators={hasIndicators && channel && (
-            <>
+        >
+          <div className="flex items-center" style={{ flexShrink: 0 }}>
+            {/* The lock replaces the speaker rather than sitting beside it.
+                Two glyphs on a row this narrow read as two things, and there
+                is only one thing to say: this room is not for you. */}
+            <ChannelGlyph channel={channel} locked={locked} />
+          </div>
+          {/* A ghost row's label is muted, so an unread channel looked exactly
+              like a read one until you found the badge at the far end. */}
+          <span
+            className={`gryt-hide-in-icons truncate${unread > 0 || mentions > 0 ? " font-semibold text-gryt-text" : ""}`}
+            style={{ flex: 1, minWidth: 0, textAlign: "left", display: "block" }}
+          >
+            <EmojiText text={channel?.name || "(missing channel)"} />
+          </span>
+          {hasIndicators && channel && (
+            <div className="gryt-hide-in-icons flex gap-1 items-center" style={{ marginLeft: "auto", flexShrink: 0 }}>
               {channel.eSportsMode && (
                 <Tooltip title="eSports mode">
                   <div className="flex items-center" style={{ color: "var(--gryt-neutral-9)" }}>
@@ -456,10 +479,8 @@ export const ChannelList = ({
                   </div>
                 </Tooltip>
               )}
-            </>
+            </div>
           )}
-          trailing={
-            <>
           {channel?.type === "voice" &&
             isConnecting &&
             channel.id === currentChannelId &&
@@ -486,9 +507,7 @@ export const ChannelList = ({
           {!(inThisCall && callPeek?.newCount && !iconsOnly) && (
             <span className="gryt-channel-unread"><UnreadIndicator unread={unread} mentions={mentions} /></span>
           )}
-            </>
-          }
-        />
+        </Button>
         </MaybeNameTip>
 
         {threadHere && !iconsOnly && (
@@ -543,8 +562,7 @@ export const ChannelList = ({
                           isDeafened={clients[id].isDeafened}
                           isAFK={clients[id].isAFK}
                           nickname={clients[id].nickname}
-                          discordOnly={!!clients[id].discord}
-                          avatarSrc={clients[id].discord?.avatar ?? resolveAvatarSrc(
+                          avatarSrc={resolveAvatarSrc(
                             clients[id].serverUserId && avatarByServerUserId.get(clients[id].serverUserId)
                               ? getUploadsFileUrl(serverHost, avatarByServerUserId.get(clients[id].serverUserId) as string, { thumb: true })
                               : undefined,
@@ -559,8 +577,7 @@ export const ChannelList = ({
                               isConnecting &&
                               serverHost === currentServerConnected &&
                               channel.id === currentChannelId) ||
-                            (id !== currentConnectionId && !clients[id].isConnectedToVoice &&
-                              !(clients[id].serverUserId && transportUsers?.has(clients[id].serverUserId)))
+                            (id !== currentConnectionId && !clients[id].isConnectedToVoice)
                           }
                           screenShareEnabled={clients[id].screenShareEnabled}
                           screenShareCount={shareCount(clients[id])}

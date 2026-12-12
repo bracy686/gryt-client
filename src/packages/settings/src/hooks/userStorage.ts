@@ -1,5 +1,4 @@
 import { getElectronAPI, isElectron } from "../../../../lib/electron";
-import { carryGuestValue } from "../carryGuestValue";
 import { getDeviceId, isDeviceId } from "./deviceId";
 
 type UserData = Record<string, unknown>;
@@ -126,7 +125,7 @@ function persistUnder(userId: string, values: UserData): void {
 
 /**
  * Move what this device set up as a guest onto the account that just signed in.
- * **Unanswered means no**. Keys the account lacks are filled, and servers are merged in.
+ * **Unanswered means no**, and only keys the account does not have are filled.
  */
 
 /**
@@ -153,10 +152,9 @@ async function carryDeviceSettingsOver(
 
   const carried: UserData = {};
   for (const [key, value] of Object.entries(guest)) {
-    const next = carryGuestValue(key, data[key], value);
-    if (next === undefined) continue;
-    data[key] = next;
-    carried[key] = next;
+    if (data[key] !== undefined) continue;
+    data[key] = value;
+    carried[key] = value;
   }
 
   if (Object.keys(carried).length === 0) {
@@ -361,7 +359,6 @@ export const SETTINGS_KEYS = [
   "preEsportsSettings",
   "inputMode",
   "pushToTalkKey",
-  "pushToMuteKey",
   "muteHotkey",
   "deafenHotkey",
   "disconnectHotkey",

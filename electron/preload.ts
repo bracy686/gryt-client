@@ -40,10 +40,10 @@ ipcRenderer.on("deep-link-look", (_event, data: { card?: string; owl?: string })
 
 // Buffer invite deep links that arrive before React mounts a listener
 // (happens when the app is cold-launched via gryt://invite?...).
-let bufferedInvite: { host: string; code: string; welcome?: boolean } | null = null;
+let bufferedInvite: { host: string; code: string } | null = null;
 ipcRenderer.on(
   "deep-link-invite",
-  (_event, data: { host: string; code: string; welcome?: boolean }) => {
+  (_event, data: { host: string; code: string }) => {
     bufferedInvite = data;
   }
 );
@@ -533,10 +533,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.send("auth:open-external", url);
   },
 
-  quit() {
-    ipcRenderer.send("quit-app");
-  },
-
   onAuthCallback(callback: (url: string) => void) {
     const handler = (_event: Electron.IpcRendererEvent, url: string) =>
       callback(url);
@@ -696,7 +692,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return () => ipcRenderer.removeListener("lan-server-removed", handler);
   },
 
-  onDeepLinkInvite(callback: (data: { host: string; code: string; welcome?: boolean }) => void) {
+  onDeepLinkInvite(callback: (data: { host: string; code: string }) => void) {
     if (bufferedInvite) {
       const data = bufferedInvite;
       bufferedInvite = null;
@@ -704,7 +700,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     }
     const handler = (
       _event: Electron.IpcRendererEvent,
-      data: { host: string; code: string; welcome?: boolean }
+      data: { host: string; code: string }
     ) => {
       bufferedInvite = null;
       callback(data);

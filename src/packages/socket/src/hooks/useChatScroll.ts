@@ -182,9 +182,7 @@ export function useChatScroll(
     prevFirstMsgIdRef.current = firstMsgId;
   }, [chatMessages]);
 
-  // A layout effect, so it runs before the one below records the last message. As a plain
-  // effect it wiped that afterwards, and the next change (a reaction) scrolled to the bottom.
-  useLayoutEffect(() => {
+  useEffect(() => {
     lastMessageIdRef.current = undefined;
     forceScrollToBottomRef.current = false;
     setFarFromBottom(false);

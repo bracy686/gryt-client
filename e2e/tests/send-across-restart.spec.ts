@@ -32,8 +32,7 @@ interface Wire {
   /** Every nonce the page sent, so a row still carrying one as its id reads as unconfirmed. */
   nonces: Set<string>;
   sendsDelivered: number;
-  /** A set, not a count: a redial the server refuses reports its close twice. */
-  open: Set<WebSocketRoute>;
+  open: number;
 }
 
 async function tapWire(context: BrowserContext, server: GrytServer): Promise<Wire> {
@@ -47,15 +46,15 @@ async function tapWire(context: BrowserContext, server: GrytServer): Promise<Wir
     heldRestores: [],
     nonces: new Set(),
     sendsDelivered: 0,
-    open: new Set(),
+    open: 0,
   };
   await context.routeWebSocket(
     (url) => url.port === port && url.pathname.startsWith("/socket.io/"),
     (page) => {
       const toServer = page.connectToServer();
-      wire.open.add(page);
+      wire.open++;
       toServer.onClose(() => {
-        wire.open.delete(page);
+        wire.open--;
         void page.close();
       });
       page.onMessage((message) => {
@@ -234,10 +233,8 @@ for (const kind of ["channel", "dm", "thread"] as const) {
     await expect.poll(() => wire.loseNextSend, { message: "the page should have sent it" }).toBe(false);
 
     const stopTolerating = problems.tolerate([REDIAL_FAILED]);
-    const openAtKill = [...wire.open];
-    expect(openAtKill.length, "a socket should be open before the kill").toBeGreaterThan(0);
     await run("docker", ["kill", container]);
-    await expect.poll(() => openAtKill.filter((route) => wire.open.has(route)).length, { message: "the page should have lost its socket" }).toBe(0);
+    await expect.poll(() => wire.open, { message: "the page should have lost its socket" }).toBe(0);
 
     const whileDown = unique("sent while the server was down");
     await type(alice.page, conversation.box, whileDown);
