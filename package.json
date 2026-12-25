@@ -1,7 +1,7 @@
 {
   "name": "gryt-chat",
   "private": true,
-  "version": "1.16.7",
+  "version": "1.16.12",
   "description": "Gryt Chat — real-time voice chat desktop client",
   "author": {
     "name": "Gryt Chat",
@@ -36,6 +36,7 @@
     "test:doctor-sfu": "node scripts/check-doctor-sfu.ts",
     "test:narrow-dm-parity": "node scripts/check-narrow-dm-parity.ts",
     "test:search-snippet": "node --disable-warning=ExperimentalWarning scripts/check-search-snippet.ts",
+    "test:dm-theme": "node --disable-warning=ExperimentalWarning scripts/check-dm-theme.ts",
     "test:unread-split": "node --disable-warning=ExperimentalWarning scripts/check-unread-split.ts",
     "test:lan-server-memory": "node scripts/check-lan-server-memory.ts",
     "test:sound-presets": "node --disable-warning=ExperimentalWarning scripts/check-sound-presets.ts",
@@ -127,6 +128,7 @@
     "test:embedded-starting": "node scripts/check-embedded-starting.ts",
     "test:embedded-sfu-ports": "node --disable-warning=ExperimentalWarning scripts/check-embedded-sfu-ports.ts",
     "test:embedded-runtime-cleanup": "node scripts/check-embedded-runtime-cleanup.ts",
+    "test:leftover-children": "node scripts/check-leftover-children.ts",
     "test:manage-server": "node --disable-warning=ExperimentalWarning scripts/check-manage-server.ts",
     "test:hosted-server-rail": "node scripts/check-hosted-server-rail.ts",
     "test:same-server": "node scripts/check-same-server.ts",
@@ -154,6 +156,7 @@
     "test:sealed-send": "node scripts/check-sealed-send.ts",
     "test:sealed-fallback": "node scripts/check-sealed-fallback.ts",
     "test:sealed-attachments": "node scripts/check-sealed-attachments.ts",
+    "test:sealed-sender": "node scripts/check-sealed-sender.ts",
     "test:sealed-save": "node --disable-warning=ExperimentalWarning scripts/check-sealed-save.ts",
     "test:local-archive": "node --disable-warning=ExperimentalWarning scripts/check-local-archive.ts",
     "test:discord-import": "node --disable-warning=ExperimentalWarning scripts/check-discord-import.ts",
@@ -254,10 +257,10 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@gryt/core": "0.35.7",
-    "@gryt/crypto": "0.17.2",
+    "@gryt/core": "0.37.0",
+    "@gryt/crypto": "0.18.1",
     "@gryt/owl": "^0.8.1",
-    "@gryt/ui": "^0.54.0",
+    "@gryt/ui": "^0.59.0",
     "@gryt/voice": "0.12.0",
     "@mediapipe/tasks-vision": "^1.0.1",
     "@noble/curves": "^2.3.0",
@@ -306,7 +309,6 @@
     "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0",
     "uqr": "^0.1.3",
-    "use-sound": "^4.0.4",
     "uuid": "^10.0.0",
     "vite": "^5.4.21",
     "vite-plugin-electron": "^0.29.0",
@@ -317,6 +319,6 @@
     "dmg-license": "1.0.11"
   },
   "resolutions": {
-    "@gryt/core/@gryt/crypto": "0.17.2"
+    "@gryt/core/@gryt/crypto": "0.18.1"
   }
 }

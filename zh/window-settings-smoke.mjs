@@ -6,7 +6,7 @@ import { createServer } from "vite";
 process.env.GRYT_ZH = "1";
 delete process.env.ELECTRON;
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)),
-  logLevel: "error", server: { host: "127.0.0.1", port: 0, watch: null } });
+  logLevel: "error", optimizeDeps: { force: true }, server: { host: "127.0.0.1", port: 0, watch: null } });
 await server.listen();
 const browser = await chromium.launch({ headless: true,
   ...(process.env.ZH_BROWSER_CHANNEL ? { channel: process.env.ZH_BROWSER_CHANNEL } : {}) });
@@ -30,6 +30,24 @@ try {
   await expect(noise.first()).toHaveAttribute("aria-pressed", "true");
   await expect(noise.last()).toHaveAttribute("aria-pressed", "true");
   console.log("✓ 降噪：新版大通话栏与侧栏共享状态，大按钮关闭后可由小按钮重新开启");
+  await web.goto(url + "?voice");
+  const quick = web.locator('[data-setting="silence-quick-reconnects"]').getByRole("switch");
+  await expect(quick).toBeVisible();
+  await expect(quick).not.toBeChecked();
+  const sounds = web.getByRole("combobox");
+  await expect(sounds.first()).toHaveText("经典原版");
+  await expect(sounds.nth(1)).toHaveText("经典原版");
+  await sounds.first().click();
+  await expect(web.getByRole("option")).toHaveCount(25);
+  await web.getByRole("option", { name: "马林巴", exact: true }).click();
+  await expect(sounds.nth(1)).toHaveText("马林巴");
+  await quick.click();
+  await expect(quick).toBeChecked();
+  const stored = () => web.evaluate(() => localStorage.getItem("user:voice-test:silenceQuickReconnects"));
+  await expect.poll(stored).toBe("true");
+  await quick.click();
+  await expect.poll(stored).toBe("false");
+  console.log("✓ 语音：经典原版默认，25 项音效联动，快速重连静音默认关闭并按账号保存");
   await web.close();
 
   const desktop = await browser.newPage({ viewport: { width: 800, height: 1000 } });

@@ -26,7 +26,8 @@ export function SettingGroup({ title, description, children, advanced }: Setting
   const { showAdvanced } = useSettings();
   // Anchor for search results to scroll to. Derived from the title by the same
   // function the index uses, and it ignores any ": value" suffix.
-  const anchor = settingAnchorId(title);
+  // A translated title may contain no ASCII characters. Use its indexed ID in that case.
+  const anchor = settingAnchorId(title) || SETTINGS_INDEX.find((entry) => entry.title === title)?.id;
 
   if (import.meta.env.DEV) {
     // A setting the index doesn't know about is invisible to search. Warn

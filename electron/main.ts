@@ -3,6 +3,7 @@ import {
   app,
   autoUpdater as nativeAutoUpdater,
   BrowserWindow,
+  crashReporter,
   desktopCapturer,
   dialog,
   ipcMain,
@@ -204,6 +205,10 @@ startupLog(
 );
 
 startupLog(`Launch args: ${process.argv.slice(1).join(" ") || "(none)"}`);
+
+// Kept on this machine. Uploading them anywhere is a separate privacy decision.
+crashReporter.start({ uploadToServer: false });
+startupLog(`Native crash dumps go to ${app.getPath("crashDumps")}`);
 
 /** Test a URL against an Electron URL-filter pattern (e.g. "https://*.foo.com/*"). */
 function matchUrlPattern(pattern: string, url: string): boolean {
@@ -1104,8 +1109,11 @@ function applyStartWithWindowsSetting(enabled: boolean) {
   if (!canOpenAtLogin) return;
 
   try {
+    // Electron 40 writes the Run value's path unquoted, and "Gryt Chat.exe" has a space in it.
     app.setLoginItemSettings(
-      process.platform === "win32" ? { openAtLogin: enabled, args: [AUTO_START_ARG] } : { openAtLogin: enabled },
+      process.platform === "win32"
+        ? { openAtLogin: enabled, path: `"${process.execPath}"`, args: [AUTO_START_ARG] }
+        : { openAtLogin: enabled },
     );
   } catch {
     // Best-effort: some environments (portable/dev) may not support this.
@@ -2282,7 +2290,7 @@ function createMainWindow(): BrowserWindow {
   );
 
   if (!startHiddenOnLaunch) {
-    setTimeout(() => {
+    const fallback = setTimeout(() => {
       if (
         mainWindow &&
         !mainWindow.isVisible()
@@ -2290,6 +2298,8 @@ function createMainWindow(): BrowserWindow {
         showMain();
       }
     }, 20_000);
+    // Once shown, a hidden window was closed to the tray, so leave it there.
+    mainWindow.once("show", () => clearTimeout(fallback));
   }
 
   mainWindow.webContents.on(

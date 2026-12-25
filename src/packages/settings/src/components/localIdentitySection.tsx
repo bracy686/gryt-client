@@ -88,10 +88,10 @@ export function LocalIdentitySection() {
       const restored = await importLocalIdentities(text);
       clearRemovedEverywhere();
       refresh();
-      toast.success(
-        `Restored ${restored.length} identit${restored.length === 1 ? "y" : "ies"}. Reloading…`,
-        { duration: 4000 },
-      );
+      const message = restored.length === 0
+        ? "Identity restored. Reloading…"
+        : `Restored ${restored.length} identit${restored.length === 1 ? "y" : "ies"}. Reloading…`;
+      toast.success(message, { duration: 4000 });
       // Reloaded rather than carried on with: anything holding a key keeps
       // signing as whoever it was, which looks like the restore not working.
       setTimeout(() => window.location.reload(), 1500);
@@ -182,6 +182,7 @@ export function LocalIdentitySection() {
           words={words}
           copyLabel="Copy recovery key"
           onHide={closePanel}
+          guest
           note={
             <>
               These 24 words can restore your identity. Anyone who has them can

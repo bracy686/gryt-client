@@ -33,7 +33,7 @@ import type { ChatEditorHandle } from "./ChatEditor";
 import { ChatEditorBar } from "./ChatEditorBar";
 import { MessageSkeleton, WelcomeMessage } from "./ChatMessage";
 import type { ChatMessage } from "./chatUtils";
-import { buildMessageMap, buildMessageMetadata, getReplyPreview } from "./chatViewHelpers";
+import { buildMessageMap, buildMessageMetadata, getReplyPreview, SYSTEM_SENDER_ID } from "./chatViewHelpers";
 import { CloudWelcome } from "./CloudWelcome";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DirectMessagePrivacyNotice } from "./DirectMessagePrivacyNotice";
@@ -81,12 +81,12 @@ function placeholderFor(s: {
 }
 
 /* The poster behind the header, with the words on frosted pills: 82% panel and a blur keeps 4.5:1 over pure white.
-   Radii nest inside the panel: 12 px in, then 8 px in. */
+   Radii nest inside the panel: 12 px in, then 4 px in. As tall as the plain header: its 28 px line, 12 px and the rule. */
 const STRIP_STYLE: React.CSSProperties = {
-  position: "relative", marginBottom: 16, padding: 8, borderRadius: "calc(var(--gryt-radius-xl) - 12px)",
+  position: "relative", marginBottom: 16, padding: 4, minHeight: 41, borderRadius: "calc(var(--gryt-radius-xl) - 12px)",
 };
 const PILL_STYLE: React.CSSProperties = {
-  position: "relative", minWidth: 0, padding: "6px 14px", borderRadius: "calc(var(--gryt-radius-xl) - 20px)",
+  position: "relative", minWidth: 0, padding: "2px 14px", borderRadius: "calc(var(--gryt-radius-xl) - 16px)",
   background: "color-mix(in oklab, var(--gryt-neutral-3) 82%, transparent)", backdropFilter: "blur(8px)",
 };
 
@@ -615,7 +615,7 @@ export const ChatView = memo(({
     if (conversationKind !== "dm" || sealing?.kind !== "seal") return null;
     for (let i = chatMessages.length - 1; i >= 0; i--) {
       const message = chatMessages[i];
-      if (message.sender_server_id === currentUserId) continue;
+      if (message.sender_server_id === currentUserId || message.sender_server_id === SYSTEM_SENDER_ID) continue;
       return message.sealed || message.mls ? null : getSenderName(message);
     }
     return null;
@@ -1124,7 +1124,7 @@ export const ChatView = memo(({
                     {encryptedHere && (
                       <div role="note" className="flex items-center gap-3 py-2 text-xs" style={{ color: "var(--gryt-neutral-10)" }}>
                         <span className="h-px flex-1" style={{ background: "var(--gryt-neutral-5)" }} />
-                        <span className="flex items-center gap-1.5"><PiShieldCheckFill size={11} aria-hidden /> Encrypted from here on</span>
+                        <span className="gryt-on-pattern flex items-center gap-1.5"><PiShieldCheckFill size={11} aria-hidden /> Encrypted from here on</span>
                         <span className="h-px flex-1" style={{ background: "var(--gryt-neutral-5)" }} />
                       </div>
                     )}

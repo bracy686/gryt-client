@@ -38,7 +38,7 @@ git config remote.pushDefault origin
 
 6. `NoiseReductionControl.tsx` 通过新版 `@gryt/ui` 的通话按钮在底栏和迷你控制栏切换降噪，与音频设置共享 `rnnoiseEnabled`。
 
-7. 自己和其他成员进出语音默认使用 v1.15.12 的 `connect.mp3` 和 `disconnect.mp3`。保留 v1.16.7 的成员事件检测、个人自定义音效、音量与连接失败提示音。
+7. 自己和其他成员进出语音默认使用 v1.15.12 经典原版（`classic-connect.mp3`、`classic-disconnect.mp3`），保留官方 24 种乐器和个人上传音效。设置 → 语音 → 快速重连静音默认关闭。开启后，其他成员离开满 5 秒才播放退出音，期间返回则进出都静音。
 
 ## 开关：GRYT_ZH
 
@@ -94,7 +94,7 @@ node zh/windows-installer-smoke.mjs       # Windows：编译隔离测试安装�
 
 ## 本次上游同步
 
-当前基线为 v1.16.7 正式版（`b6f08517`）。v1.15.12 的历史变更与冲突处理见[上次同步记录](UPSTREAM-1.15.12.md)。上游构建与检查脚本已迁移到 TypeScript，中文版打包使用 `electron-builder.config.ts`；中文 AST 工具及既有隔离测试暂保留 `.mjs`，逐项登记在 `.js-allowlist`。
+当前基线为 v1.16.12 正式版（`74aa1010`）。v1.15.12 的历史变更与冲突处理见[上次同步记录](UPSTREAM-1.15.12.md)。上游构建与检查脚本已迁移到 TypeScript，中文版打包使用 `electron-builder.config.ts`；中文 AST 工具及既有隔离测试暂保留 `.mjs`，逐项登记在 `.js-allowlist`。
 
 ## 上游更新后怎么跟进
 

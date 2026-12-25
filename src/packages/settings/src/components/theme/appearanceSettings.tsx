@@ -22,7 +22,7 @@ export function ThemeSettings() {
     { value: "dark", label: "Dark" },
   ], []);
 
-  const { googleFontsEnabled, setGoogleFontsEnabled } = useSettings();
+  const { googleFontsEnabled, setGoogleFontsEnabled, emojiStyle, setEmojiStyle } = useSettings();
 
   const { activeTheme } = useCustomThemes();
   const { openEditor } = useThemeEditor();
@@ -75,6 +75,19 @@ export function ThemeSettings() {
             underneath.
           </p>
         </div>
+      </SettingGroup>
+
+      <SettingGroup
+        title="Emoji style"
+        description="Gryt draws emoji the same on every computer and phone. System uses the emoji that come with your device."
+      >
+        <RadioGroup value={emojiStyle} onValueChange={(v) => setEmojiStyle(v === "system" ? "system" : "gryt")}>
+          <label className="flex items-center gap-2 text-sm"><Radio value="gryt" />Gryt</label>
+          <label className="flex items-center gap-2 text-sm"><Radio value="system" />System</label>
+        </RadioGroup>
+        <p className="m-0 pt-2 text-xs text-gryt-muted">
+          Emoji from Microsoft Fluent Emoji (MIT). Flags from Twemoji, © Twitter, Inc and other contributors, CC-BY 4.0.
+        </p>
       </SettingGroup>
 
       {/* Under Theme, because it is a thing about themes rather than about

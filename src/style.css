@@ -899,6 +899,10 @@ body {
   margin-bottom: 12px;
 }
 
+/* A DM's bubbles, while useDmThemeOverride has its theme on the root. After components.css, so hover keeps them too. */
+:root[data-dm-theme] .gryt-message-bubble[data-from="user"] { background: var(--dm-sent); color: var(--dm-sent-ink); }
+:root[data-dm-theme] .gryt-message-bubble[data-from="assistant"] { background: var(--dm-received); color: var(--dm-received-ink); }
+
 /* A new message fades in while the list glides up to make room (useChatScroll's glide). Opacity
    only, so the row is its full height at once and nothing re-lays out while it plays. */
 .gryt-message-enter {
@@ -2153,6 +2157,12 @@ body {
 /* The release's summary, so it reads as the release's subtitle, not a stray sentence. */
 .whats-new-line {
   font-weight: 600;
+  color: var(--gryt-neutral-12);
+}
+
+.whats-new-sponsor {
+  margin: 0.625rem 0 0;
+  font-size: 0.9rem;
   color: var(--gryt-neutral-12);
 }
 

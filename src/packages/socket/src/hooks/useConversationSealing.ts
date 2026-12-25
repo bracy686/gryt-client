@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   decideSealing,
   type DmKeyPair,
+  getPeerPin,
+  identityScopeFor,
   openAttachment,
   type OpenedMessage,
   openForConversation,
@@ -13,6 +15,8 @@ import {
   sealForConversation,
 } from "@/common";
 
+import { sealedBySender } from "../utils/sealedSender";
+import { sealPending } from "./sealPending";
 import { useSockets } from "./useSockets";
 
 /**
@@ -49,14 +53,16 @@ export interface ConversationSealing {
   openFile: (ciphertext: Uint8Array, meta: SealedAttachmentKey) => Uint8Array;
   /**
    * Null means there is no wrapped key for us — somebody who joined after it was
-   * sent. Throws when a key is there and does not open, which is not an absence.
+   * sent. Throws when a key is there and does not open, or wasn't the sender's.
    */
-  open: (sealed: string) => Promise<OpenedMessage | null>;
+  open: (sealed: string, senderId?: string | null) => Promise<OpenedMessage | null>;
   /**
    * Our keys and our member id are both known. Before that a null from `open` says
    * nothing, and right after a reconnect the member id is briefly missing.
    */
   canOpen: boolean;
+  /** A DM whose own key or member id is still loading: hold the send. */
+  pending: boolean;
 }
 
 export function useConversationSealing({
@@ -75,13 +81,15 @@ export function useConversationSealing({
   members: { server_user_id: string }[] | null;
 }): ConversationSealing {
   const { memberKeyStates } = useSockets();
-  const [keys, setKeys] = useState<DmKeyPair | null>(null);
+  // Undefined while deriving; null when there's no key to derive.
+  const [keys, setKeys] = useState<DmKeyPair | null | undefined>(undefined);
 
   useEffect(() => {
     if (!serverHost) {
       setKeys(null);
       return;
     }
+    setKeys(undefined);
 
     // Cancelled on a host change rather than left to land, so switching servers
     // cannot leave one server's keys in place while another's are derived.
@@ -103,16 +111,15 @@ export function useConversationSealing({
     // A channel, or a conversation this client does not know yet. Neither is
     // sealable and neither is anybody's fault, so `blockedBy` stays empty.
     if (!members) return { kind: "plaintext", blockedBy: [] };
+    // Still loading our own key or id: `pending` holds the send meanwhile.
+    if (keys === undefined || !myServerUserId) return { kind: "plaintext", blockedBy: [] };
 
     return decideSealing({
       members: members.map((member) => ({
         memberId: member.server_user_id,
         keyState: memberKeyStates[serverHost]?.[member.server_user_id],
       })),
-      self:
-        keys && myServerUserId
-          ? { memberId: myServerUserId, publicKey: keys.publicKey }
-          : null,
+      self: keys ? { memberId: myServerUserId, publicKey: keys.publicKey } : null,
     });
   }, [members, memberKeyStates, serverHost, keys, myServerUserId]);
 
@@ -151,23 +158,31 @@ export function useConversationSealing({
   );
 
   const open = useCallback(
-    async (sealed: string) => {
+    async (sealed: string, senderId?: string | null) => {
       if (!keys || !myServerUserId) return null;
-      return openForConversation({
+      const opened = await openForConversation({
         sealed,
         conversationId,
         memberId: myServerUserId,
         recipientKeys: keys,
       });
+      if (opened && !sealedBySender(sealed, senderId, { memberId: myServerUserId, publicKey: keys.publicKey }, (id) =>
+          getPeerPin(identityScopeFor(serverHost), id)?.dmPublicKey,
+        )) {
+        throw new Error("Sealed with a key that isn't the sender's.");
+      }
+      return opened;
     },
-    [keys, conversationId, myServerUserId],
+    [keys, conversationId, myServerUserId, serverHost],
   );
 
+  // Pins come from evaluating the member list, and a row opened before that would read as forged.
+  const canOpen = !!keys && !!myServerUserId && !!memberKeyStates[serverHost];
+  const pending = sealPending(members, keys, myServerUserId);
   /* Stable identity: `useChat` has an effect that depends on this, and a new
      object every render re-ran it every render. */
-  const canOpen = !!keys && !!myServerUserId;
   return useMemo(
-    () => ({ decision, seal, sealFile, openFile, open, canOpen }),
-    [decision, seal, sealFile, openFile, open, canOpen],
+    () => ({ decision, seal, sealFile, openFile, open, canOpen, pending }),
+    [decision, seal, sealFile, openFile, open, canOpen, pending],
   );
 }

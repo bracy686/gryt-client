@@ -1,9 +1,7 @@
 import { useCallback } from "react";
 
-import connectMp3 from "@/audio/src/assets/connect.mp3";
-import disconnectMp3 from "@/audio/src/assets/disconnect.mp3";
-import voiceFailedMp3 from "@/audio/src/assets/voice-failed.mp3";
 import { playNotificationSound } from "@/lib/notificationSound";
+import { voiceSound } from "@/lib/voiceSounds";
 import { useSettings } from "@/settings";
 
 /**
@@ -22,13 +20,13 @@ export function useVoiceSounds() {
 
   const playConnect = useCallback(() => {
     if (!connectSoundEnabled) return;
-    playNotificationSound(customConnectSoundFile || connectMp3, connectSoundVolume);
+    playNotificationSound(voiceSound(customConnectSoundFile, "connect"), connectSoundVolume);
   }, [connectSoundEnabled, customConnectSoundFile, connectSoundVolume]);
 
   const playDisconnect = useCallback(() => {
     if (!disconnectSoundEnabled) return;
     playNotificationSound(
-      customDisconnectSoundFile || disconnectMp3,
+      voiceSound(customDisconnectSoundFile, "disconnect"),
       disconnectSoundVolume,
     );
   }, [disconnectSoundEnabled, customDisconnectSoundFile, disconnectSoundVolume]);
@@ -36,16 +34,16 @@ export function useVoiceSounds() {
   // Rides on the disconnect setting, so turning leave sounds off silences this too.
   const playFailed = useCallback(() => {
     if (!disconnectSoundEnabled) return;
-    playNotificationSound(voiceFailedMp3, disconnectSoundVolume);
-  }, [disconnectSoundEnabled, disconnectSoundVolume]);
+    playNotificationSound(voiceSound(customDisconnectSoundFile, "voice-failed"), disconnectSoundVolume);
+  }, [disconnectSoundEnabled, customDisconnectSoundFile, disconnectSoundVolume]);
 
-  // Use the classic Gryt pair for peers too, leaving personal overrides for self only.
+  // Someone else coming and going rides on your own connect and disconnect settings.
   const playPeerJoin = useCallback(() => {
-    if (connectSoundEnabled) playNotificationSound(connectMp3, connectSoundVolume);
-  }, [connectSoundEnabled, connectSoundVolume]);
+    if (connectSoundEnabled) playNotificationSound(voiceSound(customConnectSoundFile, "peer-join"), connectSoundVolume);
+  }, [connectSoundEnabled, customConnectSoundFile, connectSoundVolume]);
   const playPeerLeave = useCallback(() => {
-    if (disconnectSoundEnabled) playNotificationSound(disconnectMp3, disconnectSoundVolume);
-  }, [disconnectSoundEnabled, disconnectSoundVolume]);
+    if (disconnectSoundEnabled) playNotificationSound(voiceSound(customDisconnectSoundFile, "peer-leave"), disconnectSoundVolume);
+  }, [disconnectSoundEnabled, customDisconnectSoundFile, disconnectSoundVolume]);
 
   return { playConnect, playDisconnect, playFailed, playPeerJoin, playPeerLeave };
 }

@@ -1,8 +1,8 @@
 import { Divider } from "@gryt/ui";
 import { useState } from "react";
 
-import connectMp3 from "@/audio/src/assets/connect.mp3";
-import disconnectMp3 from "@/audio/src/assets/disconnect.mp3";
+import { rowAfterPick } from "@/lib/soundPresetValue";
+import { CONNECT_SOUNDS, DISCONNECT_SOUNDS } from "@/lib/voiceSounds";
 import { useSettings } from "@/settings";
 
 import { NoticeDialog } from "../../../socket/src/components/NoticeDialog";
@@ -15,6 +15,8 @@ export function VoiceSettings() {
   const {
     eSportsModeEnabled,
     setESportsModeEnabled,
+    silenceQuickReconnects,
+    setSilenceQuickReconnects,
     connectSoundEnabled,
     setConnectSoundEnabled,
     disconnectSoundEnabled,
@@ -96,7 +98,12 @@ export function VoiceSettings() {
           defaultVolume={60}
           customSoundFile={customConnectSoundFile}
           onCustomSoundFileChange={setCustomConnectSoundFile}
-          defaultSoundSrc={connectMp3}
+          onPresetPick={(v) => {
+            setCustomConnectSoundFile(v);
+            setCustomDisconnectSoundFile(rowAfterPick(customDisconnectSoundFile, v));
+          }}
+          defaultSoundSrc={CONNECT_SOUNDS[0].src}
+          presets={CONNECT_SOUNDS}
           showAlert={showAlert}
         />
         <SoundSettings
@@ -109,11 +116,21 @@ export function VoiceSettings() {
           defaultVolume={60}
           customSoundFile={customDisconnectSoundFile}
           onCustomSoundFileChange={setCustomDisconnectSoundFile}
-          defaultSoundSrc={disconnectMp3}
+          onPresetPick={(v) => {
+            setCustomDisconnectSoundFile(v);
+            setCustomConnectSoundFile(rowAfterPick(customConnectSoundFile, v));
+          }}
+          defaultSoundSrc={DISCONNECT_SOUNDS[0].src}
+          presets={DISCONNECT_SOUNDS}
           showAlert={showAlert}
         />
+        <ToggleSetting
+          title="Silence quick reconnects"
+          description="Wait 5 seconds before playing a member's leave sound. If they return within that time, skip both sounds."
+          checked={silenceQuickReconnects}
+          onCheckedChange={setSilenceQuickReconnects}
+        />
       </div>
-
 
       <NoticeDialog
         open={alertDialog.open}

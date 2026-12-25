@@ -1,3 +1,4 @@
+import { noteAccountSignIn, noteGuestClaim, OWN_MEMBER_IDS_KEY, type OwnMemberId, ownMemberIdFor, type OwnMemberIdStore } from "@gryt/core";
 import { base64Url as sharedBase64Url, base64UrlDecode as sharedBase64UrlDecode, sealDeviceName } from "@gryt/crypto";
 /**
  * Client-side ECDSA P-256 keypair management for challenge-response
@@ -8,13 +9,16 @@ import {
   deriveDmKeyPair,
   derivePersonKeyPair,
   type DmKeyPair,
+  type IdentityBackup,
+  type IdentityBackupEntry,
   type MlsDevice,
+  parseIdentityBackup,
   signDmKeyBinding,
   signPersonKeyBinding,
 } from "@gryt/crypto";
 
 import { getElectronAPI } from "../../../../lib/electron";
-import { clearAllServerTokens } from "../utils/tokenStorage";
+import { clearAllServerTokens, getOwnServerUserId } from "../utils/tokenStorage";
 import {
   hasGuestScope,
   listGuestScopes,
@@ -426,6 +430,27 @@ export async function sealedDeviceName(name: string): Promise<string> {
   return sealDeviceName(seed, name);
 }
 
+const ownMemberIds: OwnMemberIdStore = {
+  read: () => JSON.parse(localStorage.getItem(OWN_MEMBER_IDS_KEY) ?? "{}"),
+  write: (ids) => localStorage.setItem(OWN_MEMBER_IDS_KEY, JSON.stringify(ids)),
+};
+
+/** The id a binding's `sub` names. Throws `OwnMemberIdChanged` when the token names somebody new for this key. */
+async function memberIdToSign(host: string, scope: IdentityScope, identityPublicJwk: JsonWebKey): Promise<OwnMemberId | undefined> {
+  const fromToken = getOwnServerUserId(host);
+  return fromToken ? ownMemberIdFor(ownMemberIds, scope, await jwkThumbprint(identityPublicJwk), fromToken) : undefined;
+}
+
+/** Signing in to an account: each server's id may change once on its next connect (GRYT-2689). */
+export function expectAccountMemberIds(): Promise<void> {
+  return noteAccountSignIn(ownMemberIds);
+}
+
+/** This device is sending a guest claim to `host`: the id there may move once, signed as a move. */
+export function expectClaimedMemberId(host: string): Promise<void> {
+  return noteGuestClaim(ownMemberIds, identityScopeFor(host));
+}
+
 /** The binding `seed` would publish for one server, before it's this device's seed. */
 export async function dmKeyBindingFromSeed(seed: Uint8Array, host: string): Promise<string> {
   const scope = identityScopeFor(host);
@@ -436,14 +461,21 @@ export async function dmKeyBindingFromSeed(seed: Uint8Array, host: string): Prom
    */
   const identity = await deriveLocalKeyPair(seed, scope);
   const identityPublicJwk = await crypto.subtle.exportKey("jwk", identity.publicKey);
-  const { publicKey } = deriveDmKeyPair(seed, scope);
+  // The DM key proves it's this member's (GRYT-2692). Without a token, a legacy binding.
+  const member = await memberIdToSign(host, scope, identityPublicJwk);
+  const { publicKey, privateKey } = deriveDmKeyPair(seed, scope);
 
-  return signDmKeyBinding({
-    dmPublicKey: publicKey,
-    scope,
-    identityPrivateKey: identity.privateKey,
-    identityPublicJwk,
-  });
+  try {
+    return await signDmKeyBinding({
+      dmPublicKey: publicKey,
+      scope,
+      identityPrivateKey: identity.privateKey,
+      identityPublicJwk,
+      ...(member ? { serverUserId: member.id, previousServerUserId: member.prev, dmPrivateKey: privateKey } : {}),
+    });
+  } finally {
+    privateKey.fill(0);
+  }
 }
 
 async function readSeedFor(host: string): Promise<{ seed: Uint8Array; scope: IdentityScope }> {
@@ -471,15 +503,21 @@ export async function personKeyBindingFor(host: string): Promise<string> {
   const { seed, scope } = await readSeedFor(host);
   const identity = await deriveLocalKeyPair(seed, scope);
   const identityPublicJwk = await crypto.subtle.exportKey("jwk", identity.publicKey);
+  const member = await memberIdToSign(host, scope, identityPublicJwk);
   const person = derivePersonKeyPair(seed, scope);
-  person.privateKey.fill(0);
 
-  return signPersonKeyBinding({
-    personPublicKey: person.publicKey,
-    scope,
-    identityPrivateKey: identity.privateKey,
-    identityPublicJwk,
-  });
+  try {
+    return await signPersonKeyBinding({
+      personPublicKey: person.publicKey,
+      scope,
+      identityPrivateKey: identity.privateKey,
+      identityPublicJwk,
+      // The person key proves it's this member's (GRYT-2689). Without a token, a legacy binding.
+      ...(member ? { serverUserId: member.id, previousServerUserId: member.prev, personPrivateKey: person.privateKey } : {}),
+    });
+  } finally {
+    person.privateKey.fill(0);
+  }
 }
 
 /** This device's MLS leaf on one server. The leaf key is random; the seed only certifies it. */
@@ -683,38 +721,6 @@ export async function backfillGuestHistory(): Promise<void> {
   }
 }
 
-export interface IdentityBackupEntry {
-  /**
-   * What the identity is filed under: a server lineage since GRYT-257, an address
-   * before it. Restored under the same name and moved on the next join.
-   */
-  scope: string;
-  /** Last address it was used at. Display only. */
-  host?: string;
-  privateJwk: JsonWebKey;
-  publicJwk: JsonWebKey;
-}
-
-export interface IdentityBackup {
-  type: "gryt-local-identity-backup";
-  version: 2;
-  exportedAt: string;
-  /**
-   * The seed, base64url. Absent in files written before it existed. Carried
-   * alongside the keys: identities generated at random travel as themselves.
-   */
-  seed?: string;
-  identities: IdentityBackupEntry[];
-}
-
-/** Version 1, where `host` held what version 2 calls `scope`. Read, never written. */
-interface IdentityBackupV1 {
-  type: "gryt-local-identity-backup";
-  version: 1;
-  exportedAt: string;
-  identities: { host: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }[];
-}
-
 export interface ExportResult {
   backup: IdentityBackup;
 }
@@ -803,58 +809,6 @@ export async function readIdentityForLinking(): Promise<{ seed: Uint8Array; keys
   }
 }
 
-type AnyIdentityBackup = IdentityBackup | IdentityBackupV1;
-
-function isBackup(value: unknown): value is AnyIdentityBackup {
-  if (!value || typeof value !== "object") return false;
-  const b = value as Partial<AnyIdentityBackup>;
-  return (
-    b.type === "gryt-local-identity-backup" &&
-    (b.version === 1 || b.version === 2) &&
-    Array.isArray(b.identities)
-  );
-}
-
-/**
- * Both versions as one shape. Version 1 filed everything under the address and
- * called that field `host`, which is what version 2 calls `scope`.
- */
-function backupEntries(backup: AnyIdentityBackup): IdentityBackupEntry[] {
-  if (backup.version === 2) return backup.identities;
-  return backup.identities.map((e) => ({
-    scope: e.host,
-    host: e.host,
-    privateJwk: e.privateJwk,
-    publicJwk: e.publicJwk,
-  }));
-}
-
-/**
- * Read a backup file into entries, or say it is not one. Shared with
- * `device-delegation.ts`; a second copy is how one rejects what the other writes.
- */
-export interface ParsedIdentityBackup {
-  /** Base64url, when the file carries one. */
-  seed?: string;
-  identities: IdentityBackupEntry[];
-}
-
-export function parseIdentityBackup(raw: string): ParsedIdentityBackup {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error("That file isn't a Gryt identity backup.");
-  }
-  if (!isBackup(parsed)) {
-    throw new Error("That file isn't a Gryt identity backup.");
-  }
-  return {
-    seed: parsed.version === 2 ? parsed.seed : undefined,
-    identities: backupEntries(parsed),
-  };
-}
-
 /** One stored key from a backup entry. False when the entry is missing a part. */
 async function putStoredKey(db: IDBDatabase, entry: IdentityBackupEntry): Promise<boolean> {
   if (!entry?.scope || !entry.privateJwk || !entry.publicJwk) return false;
@@ -876,13 +830,17 @@ export async function importLocalIdentities(raw: string): Promise<string[]> {
 
   const db = await openDB();
   const restored: string[] = [];
+  let seedRestored = false;
 
   try {
     // The seed first, so every server the file did not list is derivable the
     // moment this returns rather than only after the next join.
     if (seed) {
       const bytes = base64UrlDecode(seed);
-      if (bytes.length === SEED_BYTES) await writeSeed(db, bytes);
+      if (bytes.length === SEED_BYTES) {
+        await writeSeed(db, bytes);
+        seedRestored = true;
+      }
     }
 
     for (const entry of identities) {
@@ -890,6 +848,11 @@ export async function importLocalIdentities(raw: string): Promise<string[]> {
     }
   } finally {
     db.close();
+  }
+
+  // A seed alone is a whole identity. With neither, nothing was written, so nothing else changes either.
+  if (restored.length === 0 && !seedRestored) {
+    throw new Error("That backup contained no identities.");
   }
 
   // Everything, not just the entries written: a stale key here is signing as the
@@ -904,9 +867,6 @@ export async function importLocalIdentities(raw: string): Promise<string[]> {
   // history learns them too. The 24-word phrase brings nothing here (GRYT-285).
   rememberGuestScopes(identities.map((e) => e.scope));
 
-  if (restored.length === 0) {
-    throw new Error("That backup contained no identities.");
-  }
   return restored;
 }
 

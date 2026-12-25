@@ -365,6 +365,7 @@ export const SETTINGS_KEYS = [
   "muteHotkey",
   "deafenHotkey",
   "disconnectHotkey",
+  "silenceQuickReconnects",
   "connectSoundEnabled",
   "disconnectSoundEnabled",
   "connectSoundVolume",

@@ -1,4 +1,4 @@
-import { Tooltip } from "@gryt/ui";
+import { Tooltip, UnicodeEmoji } from "@gryt/ui";
 import { cloneElement, isValidElement, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
@@ -6,10 +6,11 @@ import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
-import { getServerAccessToken, getServerHttpBase, useTheme } from "@/common";
+import { getExternalEmojiUrl, getServerAccessToken, getServerHttpBase, useTheme } from "@/common";
 import { nameTagsFor } from "@/lib/nameTags";
 
 import { PiCheck, PiCopyFill } from "../../../../lib/icons";
+import { remarkUnicodeEmoji } from "../utils/emojiPack";
 import { useExternalEmojisAllowed } from "../utils/externalEmojiPolicy";
 import { type CustomEmojiEntry, MISSING_EMOJI_SRC, preprocessCustomEmojis, preprocessSmileys, remarkEmoji } from "../utils/remarkEmoji";
 import { createRemarkMention } from "../utils/remarkMention";
@@ -256,6 +257,47 @@ function CodeBlockPre({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Click (or Enter) copies it. A drag that selects part of it still just selects. */
+function InlineCode({ children }: { children: React.ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const copy = () => {
+    if (window.getSelection()?.toString()) return;
+    void navigator.clipboard.writeText(ref.current?.textContent ?? "").then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <code
+      ref={ref}
+      role="button"
+      tabIndex={0}
+      title={copied ? "Copied" : "Click to copy"}
+      aria-label={copied ? "Copied" : undefined}
+      onClick={copy}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          copy();
+        }
+      }}
+      style={{
+        background: copied ? "var(--gryt-success-4)" : "var(--gryt-neutral-4)",
+        color: copied ? "var(--gryt-success-11)" : undefined,
+        padding: "1px 5px",
+        borderRadius: "var(--gryt-radius-sm)",
+        fontSize: "0.85em",
+        fontFamily: "var(--code-font-family)",
+        cursor: "pointer",
+        transition: "background 0.15s, color 0.15s",
+      }}
+    >
+      {children}
+    </code>
+  );
+}
+
 const components: Components = {
   // Real heading tags, so a screen reader can jump between the parts of a long
   // post. Size, weight and spacing are in style.css under `.markdown-message`.
@@ -270,6 +312,8 @@ const components: Components = {
   // A block rather than <br>, which takes no margin: the gap is in style.css under `.md-br`.
   br: () => <span className="md-br" />,
   span: ({ className, children, ...props }) => {
+    const unicode = (props as Record<string, unknown>)["data-emoji"];
+    if (className === "u-emoji" && typeof unicode === "string") return <UnicodeEmoji emoji={unicode} />;
     const mentionId = (props as Record<string, unknown>)["data-mention-id"];
     if (className === "chat-mention" && typeof mentionId === "string") {
       return (
@@ -302,7 +346,8 @@ const components: Components = {
     );
   },
   code: ({ className, children, ...props }) => {
-    const isBlock = className?.includes("language-") || className?.includes("hljs");
+    // A fence with no language has no class, but its text always ends in a newline.
+    const isBlock = className?.includes("language-") || className?.includes("hljs") || String(children).includes("\n");
     if (isBlock) {
       return (
         <code className={className} {...props} style={{ fontSize: "0.85em" }}>
@@ -310,19 +355,7 @@ const components: Components = {
         </code>
       );
     }
-    return (
-      <code
-        style={{
-          background: "var(--gryt-neutral-4)",
-          padding: "1px 5px",
-          borderRadius: "var(--gryt-radius-sm)",
-          fontSize: "0.85em",
-          fontFamily: "var(--code-font-family)",
-        }}
-      >
-        {children}
-      </code>
-    );
+    return <InlineCode>{children}</InlineCode>;
   },
   pre: ({ children }) => <CodeBlockPre>{children}</CodeBlockPre>,
   blockquote: ({ children }) => (
@@ -373,7 +406,7 @@ const components: Components = {
   ),
 };
 
-const baseRemarkPlugins = [remarkGfm, remarkBreaks, remarkEmoji];
+const baseRemarkPlugins = [remarkGfm, remarkBreaks, remarkEmoji, remarkUnicodeEmoji];
 const rehypePlugins = [rehypeHighlight];
 
 export const MarkdownRenderer = memo(({
@@ -471,7 +504,7 @@ export const MarkdownRenderer = memo(({
           return (
             <Tooltip title={emojiId}>
               <img
-                src={src}
+                src={local || !serverHost ? src : getExternalEmojiUrl(serverHost, src)}
                 alt={alt || ""}
                 className="inline-emoji"
                 style={{
@@ -510,6 +543,7 @@ export const MarkdownRenderer = memo(({
       },
       span: ({ className, children, ...props }) => {
         const data = props as Record<string, unknown>;
+        if (className === "u-emoji" && typeof data["data-emoji"] === "string") return <UnicodeEmoji emoji={data["data-emoji"]} />;
         if (className === "chat-channel" && typeof data["data-channel-id"] === "string") {
           const host = data["data-channel-host"];
           return <ChannelMention channelId={data["data-channel-id"]} host={typeof host === "string" && host ? host : null} />;

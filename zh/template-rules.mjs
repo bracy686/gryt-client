@@ -11,6 +11,7 @@ export const TEMPLATE_RULES = {
   "{0} {1} of messages couldn't be downloaded.": { 1: { "batch": "批", "batches": "批" } },
   "Run by us. {0} {1}.": { 1: { "member": "位成员", "members": "位成员" } },
   "Couldn't {0} the banner: {1}": { 0: { "upload": "上传", "remove": "移除" }, 1: { "no server took it": "没有服务器接受它" } },
+  "Drag the {0} to move it, pull a corner to resize. {1} is what everyone sees.": { 0: { circle: "圆框", box: "选框" }, 1: { "The circle": "圆框内的内容", "The box": "选框内的内容" } },
   "Restored {0} identit{1}. Reloading…": { 1: { "y": "", "ies": "" } },
   "Removed {0} unused {1}": { 1: { "device": "设备", "devices": "设备" } },
   "Remove {0} unused {1}?": { 1: { "device": "设备", "devices": "设备" } },

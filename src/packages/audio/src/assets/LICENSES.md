@@ -8,10 +8,16 @@ as sound files in their own right. If you want one of them, get it from the page
 below rather than from this repository.
 
 The ones in `sounds/` were trimmed, faded and levelled to the same loudness for
-Gryt. `connect.mp3` and `disconnect.mp3` are Gryt’s original v1.15.12 sounds.
-`peer-join.mp3`, `peer-leave.mp3` and
+Gryt. `connect.mp3`, `disconnect.mp3`, `peer-join.mp3`, `peer-leave.mp3` and
 `voice-failed.mp3` are Gryt's own, played on the Marimba from the SGM-V2.01
 SoundFont.
+
+The classic-connect.mp3 and classic-disconnect.mp3 pair comes from Gryt v1.15.12.
+
+The same five sounds in `voice/` are played on other instruments from the Live
+HQ Natural SoundFont GM (V2.5.1). We couldn't find a licence for that SoundFont.
+If you made it or own samples in it and want these taken out, write to us at
+hello@gryt.chat and we'll remove them.
 
 | File | Pixabay sound | By |
 |---|---|---|

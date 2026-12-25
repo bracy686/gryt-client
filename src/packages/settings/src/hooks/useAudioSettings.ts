@@ -27,6 +27,7 @@ export interface AudioSettingsData {
   muteHotkey: string;
   deafenHotkey: string;
   disconnectHotkey: string;
+  silenceQuickReconnects: boolean;
   connectSoundEnabled: boolean;
   disconnectSoundEnabled: boolean;
   connectSoundVolume: number;
@@ -66,6 +67,7 @@ export const AUDIO_DEFAULTS: AudioSettingsData = {
   muteHotkey: "",
   deafenHotkey: "",
   disconnectHotkey: "",
+  silenceQuickReconnects: false,
   connectSoundEnabled: true,
   disconnectSoundEnabled: true,
   connectSoundVolume: 60,
@@ -106,6 +108,7 @@ export function loadAudioFromCache(): AudioSettingsData {
     muteHotkey: getUserValue("muteHotkey", AUDIO_DEFAULTS.muteHotkey),
     deafenHotkey: getUserValue("deafenHotkey", AUDIO_DEFAULTS.deafenHotkey),
     disconnectHotkey: getUserValue("disconnectHotkey", AUDIO_DEFAULTS.disconnectHotkey),
+    silenceQuickReconnects: getUserValue("silenceQuickReconnects", AUDIO_DEFAULTS.silenceQuickReconnects),
     connectSoundEnabled: getUserValue("connectSoundEnabled", AUDIO_DEFAULTS.connectSoundEnabled),
     disconnectSoundEnabled: getUserValue("disconnectSoundEnabled", AUDIO_DEFAULTS.disconnectSoundEnabled),
     connectSoundVolume: getUserValue("connectSoundVolume", AUDIO_DEFAULTS.connectSoundVolume),
@@ -153,6 +156,7 @@ export function useAudioSettings() {
   const [deafenHotkey, setDeafenHotkey] = useState(AUDIO_DEFAULTS.deafenHotkey);
   const [disconnectHotkey, setDisconnectHotkey] = useState(AUDIO_DEFAULTS.disconnectHotkey);
 
+  const [silenceQuickReconnects, setSilenceQuickReconnects] = useState(AUDIO_DEFAULTS.silenceQuickReconnects);
   const [connectSoundEnabled, setConnectSoundEnabled] = useState(AUDIO_DEFAULTS.connectSoundEnabled);
   const [disconnectSoundEnabled, setDisconnectSoundEnabled] = useState(AUDIO_DEFAULTS.disconnectSoundEnabled);
   const [connectSoundVolume, setConnectSoundVolume] = useState(AUDIO_DEFAULTS.connectSoundVolume);
@@ -190,6 +194,7 @@ export function useAudioSettings() {
     setMuteHotkey(d.muteHotkey);
     setDeafenHotkey(d.deafenHotkey);
     setDisconnectHotkey(d.disconnectHotkey);
+    setSilenceQuickReconnects(d.silenceQuickReconnects);
     setConnectSoundEnabled(d.connectSoundEnabled);
     setDisconnectSoundEnabled(d.disconnectSoundEnabled);
     setConnectSoundVolume(d.connectSoundVolume);
@@ -325,6 +330,11 @@ export function useAudioSettings() {
         setUserValue("preEsportsSettings", null);
       }
     }
+  }
+
+  function updateSilenceQuickReconnects(enabled: boolean) {
+    setSilenceQuickReconnects(enabled);
+    setUserValue("silenceQuickReconnects", enabled);
   }
 
   function updateConnectSoundEnabled(enabled: boolean) {
@@ -494,6 +504,8 @@ export function useAudioSettings() {
     setDeafenHotkey: updateDeafenHotkey,
     disconnectHotkey,
     setDisconnectHotkey: updateDisconnectHotkey,
+    silenceQuickReconnects,
+    setSilenceQuickReconnects: updateSilenceQuickReconnects,
     connectSoundEnabled,
     setConnectSoundEnabled: updateConnectSoundEnabled,
     disconnectSoundEnabled,

@@ -1,6 +1,6 @@
 /* Hallmark · component: dialog · genre: modern-minimal · theme: @gryt/ui (design.md)
  * states carried by @gryt/ui Button, IconButton and Avatar; no new controls here. */
-import { Avatar, Button, Dialog, IconButton, MessageBubble } from "@gryt/ui";
+import { Avatar, Button, Dialog, IconButton, MessageBubble, UnicodeEmoji } from "@gryt/ui";
 
 import { LogoIcon } from "@/common";
 import { useSettings } from "@/settings";
@@ -60,16 +60,16 @@ export function Welcome() {
             {/* Description defaults to muted, which is right for a subtitle
                 under a title and wrong here — this is the whole message. */}
             <Dialog.Description className="text-gryt-text" render={<div />}>
-              <p>Hey there! 👋 Welcome to Gryt!</p>
+              <p>Hey there! <UnicodeEmoji emoji="👋" /> Welcome to Gryt!</p>
               <p className="mt-2.5">
                 I&rsquo;m really glad you&rsquo;re here, and that you decided to
                 give it a go. It&rsquo;s all built by me, a senior product
-                engineer from Norway 🇳🇴
+                engineer from Norway <UnicodeEmoji emoji="🇳🇴" />
               </p>
               <p className="mt-2.5">
                 It&rsquo;s just me keeping it running, so some things are still
                 a bit rough around the edges. If something breaks, please tell
-                me. There&rsquo;s a Give feedback button in settings.
+                me. There&rsquo;s a Give feedback button in your profile menu.
               </p>
               <p className="mt-2.5">
                 If you&rsquo;re ready, I&rsquo;d be happy to show you around.

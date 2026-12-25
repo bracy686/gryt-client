@@ -41,6 +41,7 @@ jobs:
       - run: yarn test:narrow-dm-parity
       - run: yarn test:unread-split
       - run: yarn test:search-snippet
+      - run: yarn test:dm-theme
       - run: yarn test:lan-server-memory
       - run: yarn test:sound-presets
       - run: yarn test:lan-discovery
@@ -168,6 +169,7 @@ jobs:
       - run: yarn test:sealed-send
       - run: yarn test:sealed-fallback
       - run: yarn test:sealed-attachments
+      - run: yarn test:sealed-sender
       # Save As on an encrypted file used the server copy, which is ciphertext.
       - run: yarn test:sealed-save
       - run: yarn test:local-archive
@@ -254,6 +256,7 @@ jobs:
       - run: yarn test:embedded-starting
       - run: yarn test:embedded-sfu-ports
       - run: yarn test:embedded-runtime-cleanup
+      - run: yarn test:leftover-children
       - run: yarn test:manage-server
       - run: yarn test:hosted-server-rail
       - run: yarn test:same-server
